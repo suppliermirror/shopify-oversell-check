@@ -41,7 +41,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
 from typing import IO, Any, TypedDict
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 __version__ = "1.0.0"
 USER_AGENT = f"shopify-oversell-check/{__version__} (+https://github.com/suppliermirror/shopify-oversell-check)"
@@ -233,6 +233,26 @@ def catalogue(fetcher: Fetcher, site: str) -> list[dict[str, Any]]:
     return items
 
 
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def clean_text(value: object) -> str:
+    """Text from a store, safe to print: control characters (newlines, terminal escape codes) removed."""
+    return _CONTROL_CHARS.sub("", str(value if value is not None else "")).strip()
+
+
+def clean_price(value: object) -> str:
+    """A store's price as plain digits ("2399.00"), or "" when it is anything else."""
+    text = clean_text(value)
+    return text if re.fullmatch(r"\d+(?:\.\d+)?", text) else ""
+
+
+def csv_cell(value: str) -> str:
+    """Stop a spreadsheet from running a cell as a formula (CSV injection): prefix risky first characters with '."""
+    return "'" + value if value.startswith(_FORMULA_START) else value
+
+
 def sku_key(sku: str) -> str:
     """SKUs are compared without case, spaces or punctuation: "AB-12 3" matches "ab123"."""
     return re.sub(r"[^a-z0-9]", "", (sku or "").lower())
@@ -245,25 +265,28 @@ def variants(site: str, products: Iterable[dict[str, Any]], vendor: str | None =
     for product in products:
         if want is not None and str(product.get("vendor") or "").strip().casefold() != want:
             continue
-        handle = product.get("handle")
+        handle = clean_text(product.get("handle"))
         if not handle:
             continue
+        title_text = clean_text(product.get("title")) or handle
+        link = f"{site}/products/{quote(handle, safe='-_.~')}"
         for v in product.get("variants") or []:
             if not isinstance(v, dict):
                 continue
-            sku = str(v.get("sku") or "").strip()
+            sku = clean_text(v.get("sku"))
             key = sku_key(sku)
             if len(key) < MIN_SKU:
                 continue
-            title = str(v.get("title") or "")
+            option = clean_text(v.get("title"))
+            variant_id = clean_text(v.get("id"))
             out.setdefault(key, []).append(
                 Variant(
                     sku=sku,
-                    product=str(product.get("title") or handle),
-                    option="" if title in ("", "Default Title") else title,
+                    product=title_text,
+                    option="" if option == "Default Title" else option,
                     available=v.get("available") is True,
-                    price=str(v.get("price") or ""),
-                    url=f"{site}/products/{handle}?variant={v.get('id')}",
+                    price=clean_price(v.get("price")),
+                    url=link + (f"?variant={variant_id}" if variant_id.isdigit() else ""),
                 )
             )
     return out
@@ -364,18 +387,8 @@ def write_csv(r: Result, out: IO[str] | None = None) -> None:
     writer.writerow(["finding", "sku", "product", "option", "your_price", "supplier_price", "your_url", "supplier_url"])
     for kind, rows in (("oversell", r["oversell"]), ("missed", r["missed"])):
         for x in rows:
-            writer.writerow(
-                [
-                    kind,
-                    x["sku"],
-                    x["product"],
-                    x["option"],
-                    x["your_price"],
-                    x["supplier_price"],
-                    x["your_url"],
-                    x["supplier_url"],
-                ]
-            )
+            cells = [x["sku"], x["product"], x["option"], x["your_price"], x["supplier_price"]]
+            writer.writerow([kind, *map(csv_cell, cells), x["your_url"], x["supplier_url"]])
 
 
 def write_json(store_site: str, supplier_site: str, r: Result, out: IO[str] | None = None) -> None:

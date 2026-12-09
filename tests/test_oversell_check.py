@@ -258,6 +258,33 @@ class VariantsTests(unittest.TestCase):
         self.assertEqual(len(oc.variants("https://s.test", products)["sku1000"]), 2)
 
 
+class UntrustedStoreDataTests(unittest.TestCase):
+    """Product data comes from someone else's store, so it must not reach the terminal or a spreadsheet raw."""
+
+    def test_control_characters_are_removed(self) -> None:
+        p = product("rig", "B", ("RIG-\x1b[2J1000", True, "9.00"), option="Large\r\nfake line")
+        p["title"] = "Rig\x1b]0;owned\x07 Pro\x9b"
+        v = oc.variants("https://s.test", [p])["rig2j1000"][0]  # the escape byte is gone; "[2J" is now plain text
+        self.assertEqual((v["sku"], v["product"], v["option"]), ("RIG-[2J1000", "Rig]0;owned Pro", "Largefake line"))
+
+    def test_prices_must_be_plain_numbers(self) -> None:
+        self.assertEqual(oc.clean_price("2399.00"), "2399.00")
+        for bad in ("=1+1", "-5", "1e9", "", None, "12,50"):
+            with self.subTest(bad=bad):
+                self.assertEqual(oc.clean_price(bad), "")
+
+    def test_links_are_built_from_clean_parts(self) -> None:
+        p = product("rig pro", "B", ("RIG-1000", True, "1"))
+        p["variants"][0]["id"] = "1; rm -rf"
+        self.assertEqual(oc.variants("https://s.test", [p])["rig1000"][0]["url"], "https://s.test/products/rig%20pro")
+
+    def test_csv_cells_cannot_run_as_formulas(self) -> None:
+        for risky in ('=HYPERLINK("x")', "+1", "-2", "@SUM(A1)", "\tx"):
+            with self.subTest(risky=risky):
+                self.assertEqual(oc.csv_cell(risky), "'" + risky)
+        self.assertEqual(oc.csv_cell("Example Training Rig"), "Example Training Rig")
+
+
 class CompareTests(unittest.TestCase):
     def setUp(self) -> None:
         self.store = oc.variants(
@@ -355,6 +382,14 @@ class CommandLineTests(unittest.TestCase):
         rows = list(csv.reader(io.StringIO(out)))
         self.assertEqual(rows[0][:3], ["finding", "sku", "product"])
         self.assertEqual([(r[0], r[1]) for r in rows[1:]], [("oversell", "RIG-1000"), ("missed", "MAT-2000")])
+
+    def test_csv_neutralises_a_formula_in_a_product_name(self) -> None:
+        store = [product("rig", "B", ("RIG-1000", True, "900.00"))]
+        store[0]["title"] = '=HYPERLINK("https://evil.test","Click")'
+        books = {STORE: store, SUPPLIER: [product("rig", "B", ("RIG-1000", False, "880.00"))]}
+        code, out, _ = run("store.test", "supplier.test", "--csv", "-q", catalogues=books)
+        self.assertEqual(code, 0)
+        self.assertEqual(list(csv.reader(io.StringIO(out)))[1][2], "'" + store[0]["title"])
 
     def test_json(self) -> None:
         code, out, _ = run("store.test", "supplier.test", "--json", "-q")
