@@ -1,102 +1,74 @@
 <p align="center">
-  <img src="docs/banner.png" width="100%" alt="shopify-oversell-check by SupplierMirror: find what you sell that your supplier sold out. Example terminal output listing 31 products in stock in your store but sold out at the supplier.">
+  <a href="https://apps.shopify.com/suppliermirror?utm_source=github&utm_medium=readme&utm_campaign=oversell-check&utm_content=banner"><img src="docs/banner.png" width="100%" alt="shopify-oversell-check by SupplierMirror: find what you sell that your supplier sold out. Example output listing 31 products in stock in your store but sold out at the supplier."></a>
 </p>
 
 <p align="center">
+  <a href="https://apps.shopify.com/suppliermirror?utm_source=github&utm_medium=readme&utm_campaign=oversell-check&utm_content=badge-top"><img src="docs/shopify-app-store-badge.svg" height="44" alt="SupplierMirror is available on the Shopify App Store"></a>
+</p>
+
+<p align="center">
+  <a href="https://suppliermirror.com/?utm_source=github&utm_medium=readme&utm_campaign=oversell-check">Website</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://www.youtube.com/watch?v=ctzqSLzjoFM">2-minute demo</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://suppliermirror.com/guides/?utm_source=github&utm_medium=readme&utm_campaign=oversell-check">Guides</a>
+  <br><br>
   <a href="https://github.com/suppliermirror/shopify-oversell-check/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/suppliermirror/shopify-oversell-check/actions/workflows/test.yml/badge.svg"></a>
   <img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-0d1626?labelColor=05080e">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-0d1626?labelColor=05080e">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-ffcf33?labelColor=05080e"></a>
 </p>
 
-# shopify-oversell-check
+## How it works
 
-Find the products your Shopify store still sells that your supplier has already sold out.
+<img src="docs/how-it-works.png" width="100%" alt="Your store and your supplier's store side by side, matched by SKU. AB-1234 Training Rig is in stock in your store but sold out at the supplier, reported as an oversell. MT-0410 Yoga Mat is sold out in your store but in stock at the supplier, reported as a missed sale.">
 
-When a supplier or brand ships orders for you, the stock number in your store is a guess about their warehouse. This script compares your store with your supplier's Shopify store and lists every product where the two disagree.
-
-```
-$ shopify-oversell-check your-store.com supplier-brand.com --vendor "Supplier Brand"
-
-your-store.com vs supplier-brand.com
-Matched 151 of your 312 variants with a SKU to the supplier's catalogue.
-
-In stock in your store, sold out at the supplier: 31
-  - AB-1234  Example Training Rig  2399.00
-      yours:    https://your-store.com/products/example-training-rig?variant=111
-      supplier: https://supplier-brand.com/products/training-rig?variant=222
-  ...
-
-Sold out in your store, in stock at the supplier: 4
-  ...
-```
-
-(Example output. The store names, products and prices are made up.)
-
-## What it finds
-
-- **Oversell:** in stock in your store, sold out at the supplier. You can take an order the supplier cannot ship today.
-- **Missed:** sold out in your store, in stock at the supplier. You are turning away a sale the supplier can ship.
-
-Each finding has both links, so you can open the two pages and check it yourself. The most expensive products come first.
-
-## What you need
-
-- Python 3.9 or newer. There is nothing else to install.
-- Both stores run on Shopify and show their products to the public.
-- Your products use the same SKUs as the supplier's. Case, spaces and punctuation are ignored, so `AB-12 3` matches `ab123`.
-
-## How to use it
-
-Install it as a command with [pipx](https://pipx.pypa.io):
+## Run it
 
 ```
 pipx install git+https://github.com/suppliermirror/shopify-oversell-check
-shopify-oversell-check YOUR-STORE.com SUPPLIER.com
+shopify-oversell-check your-store.com supplier.com
 ```
 
-Or run the single file without installing anything:
+Needs Python 3.9+ and nothing else. Both stores must be on Shopify and use the same SKUs. No install: `python3 oversell_check.py your-store.com supplier.com`
 
-```
-git clone https://github.com/suppliermirror/shopify-oversell-check
-cd shopify-oversell-check
-python3 oversell_check.py YOUR-STORE.com SUPPLIER.com
-```
-
-| Option | What it does |
+| Option | |
 |---|---|
-| `--vendor "Brand"` | Compare only your products from this vendor, named as in your store. Use it when you sell many brands. |
-| `--csv > findings.csv` | Write every finding to a spreadsheet file. |
-| `--json` | Print the full result as JSON. |
-| `-q`, `--quiet` | Don't print progress. Useful in scheduled jobs. |
+| `--vendor "Brand"` | Only your products from this vendor |
+| `--csv > findings.csv` | Save the findings for a spreadsheet |
+| `--json` | The full result as JSON |
+| `-q` | No progress output, for scheduled jobs |
 
-Progress goes to stderr and results to stdout, so `--csv` and `--json` output can be piped or saved as they are. The exit status is 0 when the check ran (with or without findings) and 2 when it could not run, with the reason on stderr.
+<details>
+<summary><b>How it reads the stores</b></summary>
 
-## How it reads the stores
+Every Shopify storefront publishes its catalogue at `/products.json`. The script reads that public catalogue from both stores and matches variants by SKU, ignoring case, spaces and punctuation.
 
-Every Shopify storefront publishes its catalogue at `/products.json`. The script reads that public catalogue from both stores and matches variants by SKU.
-
-- It makes one request at a time and waits 1.5 seconds between requests.
-- When Shopify asks it to slow down (HTTP 429), it waits as long as asked (up to 90 seconds) and keeps a longer gap afterwards.
-- It retries brief network and server errors a few times.
+- One request at a time, 1.5 seconds apart.
+- When Shopify asks it to slow down (HTTP 429), it waits as long as asked, up to 90 seconds.
+- It retries brief network and server errors.
 - If a catalogue can't be read completely, it stops with an error instead of reporting on part of it.
 - It identifies itself as `shopify-oversell-check/1.0.0`. It does not log in, submit forms or collect personal data.
 
-## Limits
+</details>
+
+<details>
+<summary><b>Limits</b></summary>
 
 - A storefront shows whether a variant is available, not how many units are left.
-- A brand's own website shows its direct-to-consumer stock. That is often the same warehouse that ships dealer orders, but not always. Open both links before you change anything.
-- Products hidden from a store's online sales channel are not in its public catalogue, so they are not compared.
-- If the supplier uses one SKU on several variants with different stock, that SKU is skipped and counted, because there is no way to tell which variant is yours.
-- It reads up to 10,000 products per store.
-- Stores that block automated visitors cannot be read.
+- A brand's own website shows its direct-to-consumer stock. That is often the warehouse that ships dealer orders, but not always, so open both links before you change anything.
+- Products hidden from a store's online channel are not in its public catalogue.
+- If the supplier uses one SKU on several variants with different stock, that SKU is skipped and counted.
+- Up to 10,000 products per store. Stores that block automated visitors can't be read.
 - Use it only for suppliers whose products you are authorized to sell.
 
-## Check every day, automatically
+</details>
 
-This script tells you what is wrong today. [SupplierMirror](https://suppliermirror.com/?utm_source=github&utm_medium=readme&utm_campaign=oversell-check) runs the same kind of check on a schedule and updates your Shopify stock when a supplier sells out or restocks. It works with suppliers on Shopify and with suppliers that have only a website. It is [free on the Shopify App Store](https://apps.shopify.com/suppliermirror?utm_source=github&utm_medium=readme&utm_campaign=oversell-check) for up to 10 products.
+<details>
+<summary><b>Output and exit status</b></summary>
 
-## Development
+Progress goes to stderr and results to stdout, so `--csv` and `--json` output can be piped or saved as it is. Text from the stores is cleaned before it is printed, and CSV cells that a spreadsheet would run as a formula are escaped. The exit status is 0 when the check ran and 2 when it could not, with the reason on stderr.
+
+</details>
+
+<details>
+<summary><b>Development</b></summary>
 
 The tests run offline against fake stores.
 
@@ -105,15 +77,24 @@ python3 -m unittest discover -s tests -v
 ruff check . && ruff format --check . && mypy
 ```
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome. MIT licence, see [LICENSE](LICENSE).
 
-## Licence
+</details>
 
-MIT. See [LICENSE](LICENSE).
+<br>
 
----
+<a href="https://apps.shopify.com/suppliermirror?utm_source=github&utm_medium=readme&utm_campaign=oversell-check&utm_content=app-card"><img src="docs/suppliermirror.png" width="100%" alt="SupplierMirror, a Shopify app: your stock follows your suppliers. Ceramic Mug sold out at the supplier, so its Shopify quantity changed from 10 to 0, with an Undo."></a>
 
-<p>
-  <a href="https://suppliermirror.com/?utm_source=github&utm_medium=readme&utm_campaign=oversell-check"><img src="docs/logo.svg" width="20" height="20" alt="" align="absmiddle"></a>
-  Made by <a href="https://suppliermirror.com/?utm_source=github&utm_medium=readme&utm_campaign=oversell-check">SupplierMirror</a>, stock sync for Shopify stores.
+This script shows what is wrong today. **[SupplierMirror](https://apps.shopify.com/suppliermirror?utm_source=github&utm_medium=readme&utm_campaign=oversell-check&utm_content=text)** checks your suppliers on a schedule and updates your Shopify stock for you, including suppliers that only have a website, for products you're authorized to sell.
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=ctzqSLzjoFM"><img src="docs/demo.png" width="72%" alt="Watch the 2-minute SupplierMirror demo on YouTube"></a>
+</p>
+
+<p align="center">
+  <a href="https://apps.shopify.com/suppliermirror?utm_source=github&utm_medium=readme&utm_campaign=oversell-check&utm_content=badge-bottom"><img src="docs/shopify-app-store-badge.svg" height="44" alt="SupplierMirror is available on the Shopify App Store"></a>
+</p>
+
+<p align="center">
+  <a href="https://suppliermirror.com/?utm_source=github&utm_medium=readme&utm_campaign=oversell-check"><img src="docs/logo.svg" width="22" height="22" alt="SupplierMirror"></a>
 </p>
