@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shopify-oversell-check"
+version = "1.0.0"
+description = "Find products your Shopify store still sells that your supplier has sold out."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "SupplierMirror", email = "support@suppliermirror.com" }]
+keywords = ["shopify", "inventory", "stock", "oversell", "dropshipping", "supplier", "sku"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business",
+]
+
+[project.urls]
+Homepage = "https://github.com/suppliermirror/shopify-oversell-check"
+Issues = "https://github.com/suppliermirror/shopify-oversell-check/issues"
+"SupplierMirror app" = "https://apps.shopify.com/suppliermirror"
+
+[project.scripts]
+shopify-oversell-check = "oversell_check:cli"
+
+[tool.setuptools]
+py-modules = ["oversell_check"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF", "PIE", "RET"]
+
+[tool.mypy]
+python_version = "3.9"
+strict = true
+files = ["oversell_check.py", "tests"]
