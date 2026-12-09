@@ -28,7 +28,7 @@ shopify-oversell-check your-store.com supplier.com
 
 Needs Python 3.9+ and nothing else. Both stores must be on Shopify and use the same SKUs. No install: `python3 oversell_check.py your-store.com supplier.com`
 
-| Option | |
+| Option | What it does |
 |---|---|
 | `--vendor "Brand"` | Only your products from this vendor |
 | `--csv > findings.csv` | Save the findings for a spreadsheet |
